@@ -56,11 +56,41 @@ class KirbyNativeOverlayService : Service() {
         const val ACTION_TOGGLE_SCARCE_MODE = "com.antigravity.mindmesh.kirby.ACTION_TOGGLE_SCARCE_MODE"
         const val ACTION_SET_SCARCE_MODE = "com.antigravity.mindmesh.kirby.ACTION_SET_SCARCE_MODE"
         const val EXTRA_SCARCE_ENABLED = "scarce_enabled"
+
+        const val ACTION_TOGGLE_INPUT_MODE = "com.antigravity.mindmesh.kirby.ACTION_TOGGLE_INPUT_MODE"
+        const val ACTION_SET_INPUT_MODE = "com.antigravity.mindmesh.kirby.ACTION_SET_INPUT_MODE"
+        const val EXTRA_INPUT_MODE = "input_mode"
+
+        const val ACTION_TOGGLE_OVERLAY = "com.antigravity.mindmesh.kirby.ACTION_TOGGLE_OVERLAY"
+        const val ACTION_SET_OVERLAY = "com.antigravity.mindmesh.kirby.ACTION_SET_OVERLAY"
+        const val EXTRA_OVERLAY_ENABLED = "overlay_enabled"
+
+        const val ACTION_CYCLE_TRANSPARENCY_MODE = "com.antigravity.mindmesh.kirby.ACTION_CYCLE_TRANSPARENCY_MODE"
+        const val ACTION_SET_ALPHA = "com.antigravity.mindmesh.kirby.ACTION_SET_ALPHA"
+        const val EXTRA_ALPHA = "alpha"
+        const val ACTION_FAILSAFE_DROP = "com.antigravity.mindmesh.kirby.ACTION_FAILSAFE_DROP"
+
         private const val NOTIFICATION_ID = 2025
         private const val CHANNEL_ID = "kirby_native_overlay"
 
         @Volatile
         var isScarceModeActive: Boolean = false
+            private set
+
+        @Volatile
+        var currentInputMode: InputMode = InputMode.OPAQUE
+            private set
+
+        @Volatile
+        var isOverlayEnabled: Boolean = true
+            private set
+
+        @Volatile
+        var currentTransparencyMode: TransparencyMode = TransparencyMode.NATIVE_ALPHA
+            private set
+
+        @Volatile
+        var currentAlpha: Float = 0.95f
             private set
     }
 
@@ -70,6 +100,8 @@ class KirbyNativeOverlayService : Service() {
     private lateinit var kirbySprite: TextView
     private lateinit var layoutParams: WindowManager.LayoutParams
     private lateinit var haptics: PixXLHapticEngine
+    private lateinit var shaderEngine: PixXLShaderEngine
+    private var ditherFrameParity: Int = 0
 
     // Active detached flying bubbles list for lifecycle cleanup
     private val activeFlyingBubbles = CopyOnWriteArrayList<View>()
@@ -200,6 +232,35 @@ class KirbyNativeOverlayService : Service() {
                 isManualScarceMode = intent.getBooleanExtra(EXTRA_SCARCE_ENABLED, false)
                 applyScarceModeState()
             }
+            ACTION_TOGGLE_INPUT_MODE -> {
+                currentInputMode = if (currentInputMode == InputMode.OPAQUE) InputMode.TRANSPARENT else InputMode.OPAQUE
+                applyInputMode()
+            }
+            ACTION_SET_INPUT_MODE -> {
+                val modeName = intent.getStringExtra(EXTRA_INPUT_MODE) ?: InputMode.OPAQUE.name
+                currentInputMode = runCatching { InputMode.valueOf(modeName) }.getOrDefault(InputMode.OPAQUE)
+                applyInputMode()
+            }
+            ACTION_TOGGLE_OVERLAY -> {
+                isOverlayEnabled = !isOverlayEnabled
+                applyOverlayEnabled()
+            }
+            ACTION_SET_OVERLAY -> {
+                isOverlayEnabled = intent.getBooleanExtra(EXTRA_OVERLAY_ENABLED, true)
+                applyOverlayEnabled()
+            }
+            ACTION_CYCLE_TRANSPARENCY_MODE -> {
+                val modes = TransparencyMode.values()
+                currentTransparencyMode = modes[(currentTransparencyMode.ordinal + 1) % modes.size]
+                applyTransparencyAndAlpha()
+            }
+            ACTION_SET_ALPHA -> {
+                currentAlpha = intent.getFloatExtra(EXTRA_ALPHA, currentAlpha)
+                applyTransparencyAndAlpha()
+            }
+            ACTION_FAILSAFE_DROP -> {
+                triggerDd07FailSafe("Intent fail-safe drop")
+            }
         }
         return START_STICKY
     }
@@ -207,6 +268,7 @@ class KirbyNativeOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         haptics = PixXLHapticEngine(this)
+        shaderEngine = PixXLShaderEngine(this)
         startForegroundNotification()
         loadDynamicActionDeck()
         setupFloatingView()
@@ -289,12 +351,53 @@ class KirbyNativeOverlayService : Service() {
             togglePendingIntent
         ).build()
 
+        val inputPendingIntent = PendingIntent.getService(
+            this,
+            1002,
+            Intent(this, KirbyNativeOverlayService::class.java).apply { action = ACTION_TOGGLE_INPUT_MODE },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val inputLabel = if (currentInputMode == InputMode.OPAQUE) "Input: OPAQUE" else "Input: TRANSP"
+        val inputAction = Notification.Action.Builder(
+            android.R.drawable.ic_menu_compass,
+            inputLabel,
+            inputPendingIntent
+        ).build()
+
+        val overlayPendingIntent = PendingIntent.getService(
+            this,
+            1003,
+            Intent(this, KirbyNativeOverlayService::class.java).apply { action = ACTION_TOGGLE_OVERLAY },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val overlayLabel = if (isOverlayEnabled) "Overlay: ON" else "Overlay: OFF"
+        val overlayAction = Notification.Action.Builder(
+            android.R.drawable.ic_menu_close_clear_cancel,
+            overlayLabel,
+            overlayPendingIntent
+        ).build()
+
+        val modePendingIntent = PendingIntent.getService(
+            this,
+            1004,
+            Intent(this, KirbyNativeOverlayService::class.java).apply { action = ACTION_CYCLE_TRANSPARENCY_MODE },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val modeAction = Notification.Action.Builder(
+            android.R.drawable.ic_menu_gallery,
+            "Mode: ${currentTransparencyMode.name}",
+            modePendingIntent
+        ).build()
+
         return builder
             .setContentTitle(title)
             .setContentText(body)
             .setSmallIcon(android.R.drawable.star_on)
             .setOngoing(true)
             .addAction(toggleAction)
+            .addAction(inputAction)
+            .addAction(overlayAction)
+            .addAction(modeAction)
             .build()
     }
 
@@ -303,6 +406,59 @@ class KirbyNativeOverlayService : Service() {
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.notify(NOTIFICATION_ID, buildForegroundNotification())
         } catch (e: Exception) {}
+    }
+
+    private fun applyInputMode() {
+        if (!::overlayView.isInitialized || !::layoutParams.isInitialized) return
+        if (currentInputMode == InputMode.TRANSPARENT) {
+            layoutParams.flags = layoutParams.flags or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        } else {
+            layoutParams.flags = (layoutParams.flags and
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()) or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            windowManager.updateViewLayout(overlayView, layoutParams)
+        } catch (_: Exception) {}
+        updateForegroundNotification()
+    }
+
+    private fun applyOverlayEnabled() {
+        if (::overlayView.isInitialized) {
+            overlayView.visibility = if (isOverlayEnabled) View.VISIBLE else View.GONE
+        }
+        updateForegroundNotification()
+    }
+
+    private fun applyTransparencyAndAlpha() {
+        if (!::overlayView.isInitialized) return
+        ditherFrameParity = (ditherFrameParity + 1) and 1
+        val refreshRateHz = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.refreshRate ?: 120f
+        } else {
+            120f
+        }
+        shaderEngine.applyTransparencyMode(
+            view = overlayView,
+            mode = currentTransparencyMode,
+            alpha = currentAlpha,
+            frameParity = ditherFrameParity,
+            refreshRateHz = refreshRateHz
+        )
+        updateForegroundNotification()
+    }
+
+    /**
+     * DD-07 Fail-Safe: If the overlay crosses the 90% Compute Governor or stalls > 500 ms,
+     * drop immediately to INPUT: TRANSPARENT + alpha = 0.0f so the screen is never blocked.
+     */
+    fun triggerDd07FailSafe(reason: String) {
+        currentInputMode = InputMode.TRANSPARENT
+        currentAlpha = 0.0f
+        applyInputMode()
+        applyTransparencyAndAlpha()
     }
 
     private fun updateScreenMetrics() {

@@ -107,3 +107,22 @@ data class EventResponse(
     val haptic: String,
     val sound: String
 )
+
+enum class InputMode {
+    OPAQUE,
+    TRANSPARENT
+}
+
+enum class TransparencyMode {
+    NATIVE_ALPHA,
+    DITHER_BAYER_4X4,
+    DITHER_CHECKER_HZ,
+    CHROMA_KEY_CUTOUT
+}
+
+data class OverlayControlState(
+    val overlayEnabled: Boolean = true,
+    val inputMode: InputMode = InputMode.OPAQUE,
+    val alpha: Float = 0.95f,
+    val transparencyMode: TransparencyMode = TransparencyMode.NATIVE_ALPHA
+)

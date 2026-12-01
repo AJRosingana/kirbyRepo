@@ -23,10 +23,14 @@ class PixXLShaderEngine(private val context: Context) {
     private var hypernovaShader: RuntimeShader? = null
     private var glacialShader: RuntimeShader? = null
     private var warpAuraShader: RuntimeShader? = null
+    private var bayerDitherShader: RuntimeShader? = null
+    private var checkerHzDitherShader: RuntimeShader? = null
+    private var chromaKeyShader: RuntimeShader? = null
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             loadShaders()
+            loadTransparencyShaders()
         }
     }
 
@@ -98,6 +102,118 @@ class PixXLShaderEngine(private val context: Context) {
     fun clearEffects(view: View) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             view.setRenderEffect(null)
+        }
+    }
+
+    private fun loadTransparencyShaders() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        try {
+            bayerDitherShader = RuntimeShader(
+                """
+                uniform shader uContent;
+                uniform float uOpacity;
+                half4 main(float2 fragCoord) {
+                    half4 c = uContent.eval(fragCoord);
+                    if (uOpacity < 0.02) return half4(0.0);
+                    int x = int(mod(fragCoord.x, 4.0));
+                    int y = int(mod(fragCoord.y, 4.0));
+                    int idx = x + y * 4;
+                    float threshold = 0.5;
+                    if (idx == 0) threshold = 0.0 / 16.0;
+                    else if (idx == 1) threshold = 8.0 / 16.0;
+                    else if (idx == 2) threshold = 2.0 / 16.0;
+                    else if (idx == 3) threshold = 10.0 / 16.0;
+                    else if (idx == 4) threshold = 12.0 / 16.0;
+                    else if (idx == 5) threshold = 4.0 / 16.0;
+                    else if (idx == 6) threshold = 14.0 / 16.0;
+                    else if (idx == 7) threshold = 6.0 / 16.0;
+                    else if (idx == 8) threshold = 3.0 / 16.0;
+                    else if (idx == 9) threshold = 11.0 / 16.0;
+                    else if (idx == 10) threshold = 1.0 / 16.0;
+                    else if (idx == 11) threshold = 9.0 / 16.0;
+                    else if (idx == 12) threshold = 15.0 / 16.0;
+                    else if (idx == 13) threshold = 7.0 / 16.0;
+                    else if (idx == 14) threshold = 13.0 / 16.0;
+                    else threshold = 5.0 / 16.0;
+                    return (uOpacity > threshold) ? c : half4(0.0);
+                }
+                """.trimIndent()
+            )
+            checkerHzDitherShader = RuntimeShader(
+                """
+                uniform shader uContent;
+                uniform float uOpacity;
+                uniform float uFrameParity;
+                half4 main(float2 fragCoord) {
+                    half4 c = uContent.eval(fragCoord);
+                    if (uOpacity < 0.02) return half4(0.0);
+                    float parity = mod(floor(fragCoord.x) + floor(fragCoord.y) + uFrameParity, 2.0);
+                    return (parity < 0.5 || uOpacity > 0.75) ? c * half(uOpacity) : half4(0.0);
+                }
+                """.trimIndent()
+            )
+            chromaKeyShader = RuntimeShader(
+                """
+                uniform shader uContent;
+                uniform float uOpacity;
+                half4 main(float2 fragCoord) {
+                    half4 c = uContent.eval(fragCoord);
+                    if (uOpacity < 0.02) return half4(0.0);
+                    float greenDominance = c.g - max(c.r, c.b);
+                    float blueDominance = c.b - max(c.r, c.g);
+                    if (greenDominance > 0.25 || blueDominance > 0.30) {
+                        return half4(0.0);
+                    }
+                    return c * half(uOpacity);
+                }
+                """.trimIndent()
+            )
+        } catch (_: Exception) {
+            // Graceful fallback to flat alpha rendering
+        }
+    }
+
+    /**
+     * Applies one of the 4 transparency/dither modes.
+     * Snaps alpha < 0.02f cleanly to 0.0f.
+     * Falls back from DITHER_CHECKER_HZ to DITHER_BAYER_4X4 when refreshRateHz <= 90f.
+     */
+    fun applyTransparencyMode(
+        view: View,
+        mode: TransparencyMode,
+        alpha: Float,
+        frameParity: Int = 0,
+        refreshRateHz: Float = 120f
+    ) {
+        val clampedAlpha = if (alpha < 0.02f) 0.0f else alpha.coerceIn(0f, 1f)
+        val effectiveMode = if (mode == TransparencyMode.DITHER_CHECKER_HZ && refreshRateHz <= 90f) {
+            TransparencyMode.DITHER_BAYER_4X4
+        } else {
+            mode
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || effectiveMode == TransparencyMode.NATIVE_ALPHA) {
+            clearEffects(view)
+            view.alpha = clampedAlpha
+            return
+        }
+
+        view.alpha = 1.0f
+        val shader = when (effectiveMode) {
+            TransparencyMode.DITHER_BAYER_4X4 -> bayerDitherShader
+            TransparencyMode.DITHER_CHECKER_HZ -> checkerHzDitherShader?.also {
+                it.setFloatUniform("uFrameParity", (frameParity and 1).toFloat())
+            }
+            TransparencyMode.CHROMA_KEY_CUTOUT -> chromaKeyShader
+            TransparencyMode.NATIVE_ALPHA -> null
+        }
+
+        if (shader != null) {
+            shader.setFloatUniform("uOpacity", clampedAlpha)
+            view.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "uContent"))
+        } else {
+            clearEffects(view)
+            view.alpha = clampedAlpha
         }
     }
 }
