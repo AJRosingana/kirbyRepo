@@ -262,6 +262,113 @@ class MainActivity : Activity() {
         }
 
         controlBar.addView(btnOverlay)
+
+        // 1b. INPUT PASSTHROUGH TOGGLE BUTTON
+        lateinit var btnInputMode: Button
+        btnInputMode = Button(this).apply {
+            text = if (KirbyNativeOverlayService.currentInputMode == InputMode.OPAQUE) "👆 Input: OPAQUE" else "👆 Input: TRANSP"
+            setTextColor(0xFFFFB86C.toInt())
+            textSize = 12f
+            background = GradientDrawable().apply {
+                setColor(0xFF1B2230.toInt())
+                cornerRadius = 22f
+                setStroke(2, 0xFFFFB86C.toInt())
+            }
+            setPadding(24, 14, 24, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(6, 4, 6, 4) }
+            setOnClickListener {
+                haptics.affirmClick()
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_TOGGLE_INPUT_MODE)
+                val next = if (KirbyNativeOverlayService.currentInputMode == InputMode.OPAQUE) InputMode.TRANSPARENT else InputMode.OPAQUE
+                btnInputMode.text = if (next == InputMode.OPAQUE) "👆 Input: OPAQUE" else "👆 Input: TRANSP"
+            }
+        }
+        controlBar.addView(btnInputMode)
+
+        // 1c. MASTER OVERLAY ON/OFF BUTTON
+        lateinit var btnOverlayVis: Button
+        btnOverlayVis = Button(this).apply {
+            text = if (KirbyNativeOverlayService.isOverlayEnabled) "👁️ Overlay: ON" else "👁️ Overlay: OFF"
+            setTextColor(0xFFFF5555.toInt())
+            textSize = 12f
+            background = GradientDrawable().apply {
+                setColor(0xFF1B2230.toInt())
+                cornerRadius = 22f
+                setStroke(2, 0xFFFF5555.toInt())
+            }
+            setPadding(24, 14, 24, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(6, 4, 6, 4) }
+            setOnClickListener {
+                haptics.affirmClick()
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_TOGGLE_OVERLAY)
+                val next = !KirbyNativeOverlayService.isOverlayEnabled
+                btnOverlayVis.text = if (next) "👁️ Overlay: ON" else "👁️ Overlay: OFF"
+            }
+        }
+        controlBar.addView(btnOverlayVis)
+
+        // 1d. TRANSPARENCY / DITHER MODE CYCLE BUTTON
+        lateinit var btnTransMode: Button
+        btnTransMode = Button(this).apply {
+            text = "🎨 ${KirbyNativeOverlayService.currentTransparencyMode.name}"
+            setTextColor(0xFF8BE9FD.toInt())
+            textSize = 12f
+            background = GradientDrawable().apply {
+                setColor(0xFF1B2230.toInt())
+                cornerRadius = 22f
+                setStroke(2, 0xFF8BE9FD.toInt())
+            }
+            setPadding(24, 14, 24, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(6, 4, 6, 4) }
+            setOnClickListener {
+                haptics.affirmClick()
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_CYCLE_TRANSPARENCY_MODE)
+                val modes = TransparencyMode.values()
+                val next = modes[(KirbyNativeOverlayService.currentTransparencyMode.ordinal + 1) % modes.size]
+                btnTransMode.text = "🎨 ${next.name}"
+            }
+        }
+        controlBar.addView(btnTransMode)
+
+        // 1e. ALPHA PRESET CYCLE BUTTON (15% / 35% / 55% / 75% / 95%)
+        val alphaPresets = floatArrayOf(0.15f, 0.35f, 0.55f, 0.75f, 0.95f)
+        var alphaIdx = 4
+        lateinit var btnAlpha: Button
+        btnAlpha = Button(this).apply {
+            text = "🔆 Alpha: ${(alphaPresets[alphaIdx] * 100).toInt()}%"
+            setTextColor(0xFF50FA7B.toInt())
+            textSize = 12f
+            background = GradientDrawable().apply {
+                setColor(0xFF1B2230.toInt())
+                cornerRadius = 22f
+                setStroke(2, 0xFF50FA7B.toInt())
+            }
+            setPadding(24, 14, 24, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(6, 4, 6, 4) }
+            setOnClickListener {
+                haptics.affirmClick()
+                alphaIdx = (alphaIdx + 1) % alphaPresets.size
+                val nextAlpha = alphaPresets[alphaIdx]
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_SET_ALPHA) {
+                    putExtra(KirbyNativeOverlayService.EXTRA_ALPHA, nextAlpha)
+                }
+                btnAlpha.text = "🔆 Alpha: ${(nextAlpha * 100).toInt()}%"
+            }
+        }
+        controlBar.addView(btnAlpha)
+
         controlBar.addView(btnVisitor)
         controlBar.addView(btnLab)
         controlBar.addView(btnPortal)
@@ -378,6 +485,18 @@ class MainActivity : Activity() {
                 setStroke(3, 0xFF090C10.toInt())
             }
             Toast.makeText(this, "🌸 Kirby Multi-Touch Overlay Active & Roaming!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun sendOverlayAction(actionName: String, extraSetup: (Intent.() -> Unit)? = null) {
+        val serviceIntent = Intent(this, KirbyNativeOverlayService::class.java).apply {
+            action = actionName
+            extraSetup?.invoke(this)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
         }
     }
 
