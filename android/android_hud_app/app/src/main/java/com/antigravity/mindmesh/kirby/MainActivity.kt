@@ -369,6 +369,31 @@ class MainActivity : Activity() {
         }
         controlBar.addView(btnAlpha)
 
+        // 1f. KIRBY V. KIRBY WOMBAT COMBAT BUTTON
+        lateinit var btnWombat: Button
+        btnWombat = Button(this).apply {
+            text = if (KirbyNativeOverlayService.isWombatCombatActive) "⚔️ Wombat: ON" else "⚔️ Wombat: OFF"
+            setTextColor(0xFFFF79C6.toInt())
+            textSize = 12f
+            background = GradientDrawable().apply {
+                setColor(0xFF1B2230.toInt())
+                cornerRadius = 22f
+                setStroke(2, 0xFFFF79C6.toInt())
+            }
+            setPadding(24, 14, 24, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(6, 4, 6, 4) }
+            setOnClickListener {
+                haptics.doubleClick()
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_TOGGLE_WOMBAT_COMBAT)
+                val next = !KirbyNativeOverlayService.isWombatCombatActive
+                btnWombat.text = if (next) "⚔️ Wombat: ON" else "⚔️ Wombat: OFF"
+            }
+        }
+        controlBar.addView(btnWombat)
+
         controlBar.addView(btnVisitor)
         controlBar.addView(btnLab)
         controlBar.addView(btnPortal)

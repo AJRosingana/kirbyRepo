@@ -69,6 +69,7 @@ class KirbyNativeOverlayService : Service() {
         const val ACTION_SET_ALPHA = "com.antigravity.mindmesh.kirby.ACTION_SET_ALPHA"
         const val EXTRA_ALPHA = "alpha"
         const val ACTION_FAILSAFE_DROP = "com.antigravity.mindmesh.kirby.ACTION_FAILSAFE_DROP"
+        const val ACTION_TOGGLE_WOMBAT_COMBAT = "com.antigravity.mindmesh.kirby.ACTION_TOGGLE_WOMBAT_COMBAT"
 
         private const val NOTIFICATION_ID = 2025
         private const val CHANNEL_ID = "kirby_native_overlay"
@@ -92,6 +93,10 @@ class KirbyNativeOverlayService : Service() {
         @Volatile
         var currentAlpha: Float = 0.95f
             private set
+
+        @Volatile
+        var isWombatCombatActive: Boolean = false
+            private set
     }
 
     private lateinit var windowManager: WindowManager
@@ -102,6 +107,11 @@ class KirbyNativeOverlayService : Service() {
     private lateinit var haptics: PixXLHapticEngine
     private lateinit var shaderEngine: PixXLShaderEngine
     private var ditherFrameParity: Int = 0
+    private var rivalOverlayView: TextView? = null
+    private var rivalParams: WindowManager.LayoutParams? = null
+    private var rivalX = 600f
+    private var rivalY = 600f
+    private var lastClashMs = 0L
 
     // Active detached flying bubbles list for lifecycle cleanup
     private val activeFlyingBubbles = CopyOnWriteArrayList<View>()
@@ -263,6 +273,10 @@ class KirbyNativeOverlayService : Service() {
             }
             ACTION_FAILSAFE_DROP -> {
                 triggerDd07FailSafe("Intent fail-safe drop")
+            }
+            ACTION_TOGGLE_WOMBAT_COMBAT -> {
+                isWombatCombatActive = !isWombatCombatActive
+                applyWombatCombatState()
             }
         }
         return START_STICKY
@@ -462,6 +476,51 @@ class KirbyNativeOverlayService : Service() {
         currentAlpha = 0.0f
         applyInputMode()
         applyTransparencyAndAlpha()
+    }
+
+    private fun applyWombatCombatState() {
+        if (isWombatCombatActive) {
+            if (rivalOverlayView == null) {
+                val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_PHONE
+                }
+                val rp = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    layoutType,
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = rivalX.toInt()
+                    y = rivalY.toInt()
+                }
+                val rv = TextView(this).apply {
+                    text = "🦇🌸"
+                    textSize = 26f
+                    scaleX = -0.68f
+                    scaleY = 0.68f
+                }
+                try {
+                    windowManager.addView(rv, rp)
+                    rivalOverlayView = rv
+                    rivalParams = rp
+                    popTrailingBubble("Wombat Combat! ⚔️", 0xFFFF5555.toInt())
+                } catch (_: Exception) {}
+            }
+        } else {
+            rivalOverlayView?.let { rv ->
+                try {
+                    windowManager.removeView(rv)
+                } catch (_: Exception) {}
+            }
+            rivalOverlayView = null
+            rivalParams = null
+        }
     }
 
     private fun updateScreenMetrics() {
@@ -1229,6 +1288,32 @@ class KirbyNativeOverlayService : Service() {
     private fun updateAutonomousMotion() {
         stateTicks++
         floatPhase += 0.08f
+
+        if (isWombatCombatActive) {
+            val rv = rivalOverlayView
+            val rp = rivalParams
+            if (rv != null && rp != null) {
+                val rdx = posX - rivalX
+                val rdy = posY - rivalY
+                val rdist = kotlin.math.hypot(rdx.toDouble(), rdy.toDouble()).toFloat().coerceAtLeast(1f)
+                rivalX += (rdx / rdist) * 8.5f
+                rivalY += (rdy / rdist) * 8.5f
+                rp.x = rivalX.roundToInt()
+                rp.y = rivalY.roundToInt()
+                rv.scaleX = if (rdx >= 0f) 0.68f else -0.68f
+                try {
+                    windowManager.updateViewLayout(rv, rp)
+                } catch (_: Exception) {}
+                val now = System.currentTimeMillis()
+                if (rdist < 110f && now - lastClashMs > 1800L) {
+                    lastClashMs = now
+                    haptics.affirmClick()
+                    spawnFlyingCurvedBubble("Wombat Clash! 💥", posX, posY, if (rdx >= 0f) -1f else 1f)
+                    rivalX = (rivalX - (rdx / rdist) * 180f).coerceIn(sideMargin, (screenWidth - 150f).coerceAtLeast(sideMargin))
+                    rivalY = (rivalY - (rdy / rdist) * 180f).coerceIn(topMargin, (screenHeight - bottomMargin).coerceAtLeast(topMargin))
+                }
+            }
+        }
 
         val viewW = if (overlayView.width > 0) overlayView.width.toFloat() else 180f
         val viewH = if (overlayView.height > 0) overlayView.height.toFloat() else 180f
