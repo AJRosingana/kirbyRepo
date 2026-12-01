@@ -120,8 +120,11 @@ class KirbyNativeOverlayService : Service() {
     private var targetY = 400f
     private var velX = 0f
     private var velY = 0f
-    private var currentScale = 1.0f
+    private var currentScale = 0.68f
     private var isFacingRight = true
+    private var avoidX = -1000f
+    private var avoidY = -1000f
+    private var avoidUntilMs = 0L
 
     // 🧭 Adaptive Tilter & Watty Compass Acclimator
     private var tiltAcclimator: PixXLTiltCompassAcclimator? = null
@@ -640,8 +643,18 @@ class KirbyNativeOverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val prevX = posX
+                    val prevY = posY
                     posX = layoutParams.x.toFloat()
                     posY = layoutParams.y.toFloat()
+                    val dragDist = kotlin.math.hypot((posX - prevX).toDouble(), (posY - prevY).toDouble())
+                    if (dragDist > 60.0) {
+                        avoidX = prevX
+                        avoidY = prevY
+                        avoidUntilMs = System.currentTimeMillis() + 30_000L
+                    }
+                    targetX = posX
+                    targetY = posY
                     haptics.dockSnap()
                     popTrailingBubble("Landing! Resuming roaming soon... ✨", 0xFFFFB86C.toInt())
 
@@ -1164,15 +1177,33 @@ class KirbyNativeOverlayService : Service() {
         val minY = topMargin
         val maxY = (screenHeight - viewH - bottomMargin).coerceAtLeast(minY + 10)
 
-        targetX = minX + Random.nextFloat() * (maxX - minX)
-        targetY = minY + Random.nextFloat() * (maxY - minY)
+        var candidateX = minX + Random.nextFloat() * (maxX - minX)
+        var candidateY = minY + Random.nextFloat() * (maxY - minY)
+        if (System.currentTimeMillis() < avoidUntilMs) {
+            repeat(6) {
+                val dist = kotlin.math.hypot((candidateX - avoidX).toDouble(), (candidateY - avoidY).toDouble())
+                if (dist >= 260.0) return@repeat
+                candidateX = minX + Random.nextFloat() * (maxX - minX)
+                candidateY = minY + Random.nextFloat() * (maxY - minY)
+            }
+        }
+        targetX = candidateX
+        targetY = candidateY
     }
 
     private fun pickWarpDashTarget() {
         updateScreenMetrics()
         val viewW = if (overlayView.width > 0) overlayView.width.toFloat() else 180f
         targetX = if (posX < screenWidth / 2f) screenWidth - viewW - sideMargin else sideMargin
-        targetY = (topMargin + Random.nextFloat() * (screenHeight - topMargin - bottomMargin))
+        var candidateY = (topMargin + Random.nextFloat() * (screenHeight - topMargin - bottomMargin))
+        if (System.currentTimeMillis() < avoidUntilMs) {
+            repeat(6) {
+                val dist = kotlin.math.hypot((targetX - avoidX).toDouble(), (candidateY - avoidY).toDouble())
+                if (dist >= 260.0) return@repeat
+                candidateY = (topMargin + Random.nextFloat() * (screenHeight - topMargin - bottomMargin))
+            }
+        }
+        targetY = candidateY
     }
 
     private fun updateAutonomousMotion() {
