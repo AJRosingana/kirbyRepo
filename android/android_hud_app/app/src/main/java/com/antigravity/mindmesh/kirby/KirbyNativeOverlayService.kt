@@ -1194,15 +1194,35 @@ class KirbyNativeOverlayService : Service() {
     private fun pickWarpDashTarget() {
         updateScreenMetrics()
         val viewW = if (overlayView.width > 0) overlayView.width.toFloat() else 180f
-        targetX = if (posX < screenWidth / 2f) screenWidth - viewW - sideMargin else sideMargin
-        var candidateY = (topMargin + Random.nextFloat() * (screenHeight - topMargin - bottomMargin))
+        val viewH = if (overlayView.height > 0) overlayView.height.toFloat() else 180f
+        val minX = sideMargin
+        val maxX = (screenWidth - viewW - sideMargin).coerceAtLeast(minX + 10)
+        val minY = topMargin
+        val maxY = (screenHeight - viewH - bottomMargin).coerceAtLeast(minY + 10)
+
+        val isVerticalSprint = Random.nextBoolean()
+        var candidateX: Float
+        var candidateY: Float
+        if (isVerticalSprint) {
+            candidateX = minX + Random.nextFloat() * (maxX - minX)
+            candidateY = if (posY < screenHeight / 2f) maxY else minY
+        } else {
+            candidateX = if (posX < screenWidth / 2f) maxX else minX
+            candidateY = minY + Random.nextFloat() * (maxY - minY)
+        }
+
         if (System.currentTimeMillis() < avoidUntilMs) {
             repeat(6) {
-                val dist = kotlin.math.hypot((targetX - avoidX).toDouble(), (candidateY - avoidY).toDouble())
+                val dist = kotlin.math.hypot((candidateX - avoidX).toDouble(), (candidateY - avoidY).toDouble())
                 if (dist >= 260.0) return@repeat
-                candidateY = (topMargin + Random.nextFloat() * (screenHeight - topMargin - bottomMargin))
+                if (isVerticalSprint) {
+                    candidateX = minX + Random.nextFloat() * (maxX - minX)
+                } else {
+                    candidateY = minY + Random.nextFloat() * (maxY - minY)
+                }
             }
         }
+        targetX = candidateX
         targetY = candidateY
     }
 
