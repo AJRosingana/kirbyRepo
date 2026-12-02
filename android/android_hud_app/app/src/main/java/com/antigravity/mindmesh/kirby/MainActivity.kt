@@ -161,6 +161,32 @@ class MainActivity : Activity() {
             }
         }
 
+        // 1b. DEDICATED SKINNED VERSIONS BUTTON (Android Bot / Kirby Companion Tac)
+        val btnSkinnedVersions = Button(this).apply {
+            text = "🤖 Skinned: Bot / Tac"
+            setTextColor(0xFF3DDC84.toInt()) // Bugdroid Green
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            val bg = GradientDrawable().apply {
+                setColor(0xFF0F241D.toInt())
+                cornerRadius = 28f
+                setStroke(2, 0xFF3DDC84.toInt())
+            }
+            background = bg
+            setPadding(30, 16, 30, 16)
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(8, 4, 8, 4)
+            }
+            layoutParams = params
+            setOnClickListener {
+                haptics.affirmClick()
+                showSkinnedVersionsDialog()
+            }
+        }
+
         // 2. VISITOR POINT BUTTON
         val btnVisitor = Button(this).apply {
             text = "🚪 Visitor Point (:8088)"
@@ -262,6 +288,45 @@ class MainActivity : Activity() {
         }
 
         controlBar.addView(btnOverlay)
+        controlBar.addView(btnSkinnedVersions)
+
+        val tacDisplay = com.antigravity.mindmesh.kirby.v2.TacTeamSecondaryDisplayV2(this)
+        val btnTacSecondary = Button(this).apply {
+            text = "🖥️ Tac Team 2nd Display"
+            setTextColor(0xFF00E5FF.toInt())
+            textSize = 12.5f
+            val bg = GradientDrawable().apply {
+                setColor(0xFF0D1B2A.toInt())
+                cornerRadius = 28f
+                setStroke(2, 0xFF00E5FF.toInt())
+            }
+            background = bg
+            setPadding(24, 14, 24, 14)
+            setOnClickListener {
+                haptics.affirmClick()
+                val active = tacDisplay.toggle()
+                text = if (active) "🖥️ Tac 2nd Display: ON" else "🖥️ Tac Team 2nd Display"
+            }
+        }
+        controlBar.addView(btnTacSecondary)
+
+        val btnToolbox = Button(this).apply {
+            text = "🧰 Toolbox"
+            setTextColor(0xFFF1FA8C.toInt())
+            textSize = 12.5f
+            val bg = GradientDrawable().apply {
+                setColor(0xFF1E1F29.toInt())
+                cornerRadius = 28f
+                setStroke(2, 0xFFF1FA8C.toInt())
+            }
+            background = bg
+            setPadding(24, 14, 24, 14)
+            setOnClickListener {
+                haptics.affirmClick()
+                startActivity(Intent(this@MainActivity, com.antigravity.mindmesh.kirby.v2.ToolboxActivity::class.java))
+            }
+        }
+        controlBar.addView(btnToolbox)
 
         // 1b. INPUT PASSTHROUGH TOGGLE BUTTON
         lateinit var btnInputMode: Button
@@ -532,5 +597,29 @@ class MainActivity : Activity() {
         } else {
             startService(serviceIntent)
         }
+    }
+
+    private fun showSkinnedVersionsDialog() {
+        val skins = arrayOf(
+            "🤖 Android Bot (Bugdroid)" to "bugdroid_core",
+            "🐱 Kirby Companion: Tac" to "tac_companion",
+            "🌸 Classic Kirby" to "kirby"
+        )
+        val labels = skins.map { it.first }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Launch Skinned Overlay")
+            .setItems(labels) { _, which ->
+                val (label, skinId) = skins[which]
+                com.antigravity.mindmesh.kirby.v2.HudActorRegistryV2.switchActor(skinId)
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_SET_SKIN) {
+                    putExtra(KirbyNativeOverlayService.EXTRA_SKIN_ID, skinId)
+                }
+                if (!KirbyNativeOverlayService.isOverlayEnabled) {
+                    toggleOverlay(isManual = true)
+                }
+                Toast.makeText(this, "Switched skin: $label", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 }

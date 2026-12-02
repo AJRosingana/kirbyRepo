@@ -1,0 +1,21 @@
+{
+  "id": "bugdroid_core",
+  "version": "2.0.0",
+  "display_name": "Bugdroid (Node-A Android Peer)",
+  "role": "android_peer",
+  "node_binding": "Node-A",
+  "palette": {
+    "primary": "#3ddc84",
+    "secondary": "#073042",
+    "accent": "#70ffaf",
+    "surface": "rgba(10, 18, 16, 0.72)"
+  },
+  "states": ["IDLE", "ANTENNA_PING", "SCAN_SWEEP", "MASK_ACTIVE", "THERMAL_THROTTLE"],
+  "telemetry_bindings": [
+    "avf_debian_vm_status",
+    "termux_sshd_status",
+    "adb_scrcpy_bridge_health",
+    "battery_thermal_c",
+    "tpu_litert_load_pct"
+  ]
+}

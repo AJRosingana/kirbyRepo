@@ -1,0 +1,20 @@
+{
+  "id": "bugdroid_worker_swarm",
+  "version": "2.0.0",
+  "display_name": "Bugdroid Worker Swarm (Species)",
+  "role": "worker_swarm",
+  "node_binding": "Mesh",
+  "palette": {
+    "primary": "#3ddc84",
+    "secondary": "#1b4d3e",
+    "accent": "#00e5ff",
+    "surface": "rgba(10, 16, 22, 0.72)"
+  },
+  "states": ["SWARM_IDLE", "SWARM_SYNC", "SWARM_SCAN", "SWARM_ALERT"],
+  "mini_sprite_scale": 0.55,
+  "max_visible_workers": 12,
+  "telemetry_bindings": [
+    "active_subagents",
+    "tailscale_peers"
+  ]
+}

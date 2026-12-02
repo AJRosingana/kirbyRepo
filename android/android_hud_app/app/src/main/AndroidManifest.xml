@@ -77,6 +77,10 @@
             </intent-filter>
         </service>
 
+        <activity
+            android:name=".v2.ToolboxActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
     </application>
 
 </manifest>

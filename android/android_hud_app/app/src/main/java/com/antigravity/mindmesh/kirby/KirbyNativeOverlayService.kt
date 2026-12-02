@@ -62,6 +62,9 @@ class KirbyNativeOverlayService : Service() {
         const val EXTRA_INPUT_MODE = "input_mode"
 
         const val ACTION_TOGGLE_OVERLAY = "com.antigravity.mindmesh.kirby.ACTION_TOGGLE_OVERLAY"
+        const val ACTION_SET_SKIN = "com.antigravity.mindmesh.kirby.ACTION_SET_SKIN"
+        const val EXTRA_SKIN_ID = "extra_skin_id"
+        @Volatile var currentSkinId: String = "kirby"
         const val ACTION_SET_OVERLAY = "com.antigravity.mindmesh.kirby.ACTION_SET_OVERLAY"
         const val EXTRA_OVERLAY_ENABLED = "overlay_enabled"
 
@@ -257,6 +260,16 @@ class KirbyNativeOverlayService : Service() {
             ACTION_TOGGLE_OVERLAY -> {
                 isOverlayEnabled = !isOverlayEnabled
                 applyOverlayEnabled()
+            }
+            ACTION_SET_SKIN -> {
+                val skinId = intent.getStringExtra(EXTRA_SKIN_ID) ?: "kirby"
+                currentSkinId = skinId
+                val label = when (skinId) {
+                    "bugdroid_core" -> "🤖 Android Bot (Bugdroid) active!"
+                    "tac_companion" -> "🐱 Tac Companion active!"
+                    else -> "🌸 Classic Kirby active!"
+                }
+                popTrailingBubble(label, 0xFF3DDC84.toInt())
             }
             ACTION_SET_OVERLAY -> {
                 isOverlayEnabled = intent.getBooleanExtra(EXTRA_OVERLAY_ENABLED, true)
@@ -609,12 +622,25 @@ class KirbyNativeOverlayService : Service() {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     val now = System.currentTimeMillis()
-                    if (pointerCount == 1 && now - lastSingleTapTime < 320L) {
-                        // 1-finger double-tap quick-hide into Scarce Mode
+                    if (pointerCount == 1 && now - lastSingleTapTime < 380L) {
+                        // Multi-tap interference: hide to side of screen and return cautiously
                         lastSingleTapTime = 0L
                         isUserInteracting = false
-                        isManualScarceMode = true
-                        applyScarceModeState()
+                        val savedX = layoutParams.x
+                        val screenW = resources.displayMetrics.widthPixels
+                        val hideRight = savedX > screenW / 2
+                        layoutParams.x = if (hideRight) screenW - 48 else -120
+                        overlayView.alpha = 0.35f
+                        windowManager.updateViewLayout(overlayView, layoutParams)
+                        popTrailingBubble("Whoa! Multi-tap—hiding on the side...", 0xFFF1FA8C.toInt())
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                            if (::overlayView.isInitialized && overlayView.isAttachedToWindow) {
+                                layoutParams.x = if (hideRight) (screenW - 220).coerceAtLeast(0) else 40
+                                overlayView.alpha = 1.0f
+                                windowManager.updateViewLayout(overlayView, layoutParams)
+                                popTrailingBubble("Peeking back cautiously... 👀", 0xFF8BE9FD.toInt())
+                            }
+                        }, 2800L)
                         return@setOnTouchListener true
                     }
                     lastSingleTapTime = now
@@ -668,6 +694,17 @@ class KirbyNativeOverlayService : Service() {
                         posX = layoutParams.x.toFloat()
                         posY = layoutParams.y.toFloat()
                         windowManager.updateViewLayout(overlayView, layoutParams)
+                        val tacBounds = com.antigravity.mindmesh.kirby.v2.TacTeamSecondaryDisplayV2.currentBounds
+                        val nowMs = System.currentTimeMillis()
+                        if (tacBounds != null && nowMs - com.antigravity.mindmesh.kirby.v2.TacTeamSecondaryDisplayV2.lastCollisionMs > 900L) {
+                            val kirbyRect = android.graphics.Rect(layoutParams.x, layoutParams.y, layoutParams.x + 180, layoutParams.y + 180)
+                            if (android.graphics.Rect.intersects(kirbyRect, tacBounds)) {
+                                com.antigravity.mindmesh.kirby.v2.TacTeamSecondaryDisplayV2.lastCollisionMs = nowMs
+                                haptics.affirmClick()
+                                val msg = if (isWombatCombatActive) "⚔️ Wombat + Tac Team clash!" else "Boop! High-fived Tac Team! 🐱✨"
+                                popTrailingBubble(msg, 0xFF00E5FF.toInt())
+                            }
+                        }
                     } else if (pointerCount == 2) {
                         val dx = event.getX(1) - event.getX(0)
                         val dy = event.getY(1) - event.getY(0)

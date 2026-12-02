@@ -1,0 +1,19 @@
+{
+  "id": "kirby",
+  "version": "2.0.0",
+  "display_name": "Kirby (Node-B Orchestrator)",
+  "role": "orchestrator",
+  "node_binding": "Node-B",
+  "palette": {
+    "primary": "#ff7eb6",
+    "secondary": "#ff4d94",
+    "accent": "#ffe066",
+    "surface": "rgba(14, 16, 24, 0.72)"
+  },
+  "states": ["IDLE", "SPIT_STAR", "FLOAT", "ALERT", "SLEEP"],
+  "telemetry_bindings": [
+    "mesh_orchestration_vitals",
+    "node_b_cpu_thermal",
+    "tailscale_mesh_latency"
+  ]
+}

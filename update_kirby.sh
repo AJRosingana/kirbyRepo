@@ -1,0 +1,1 @@
+/home/droid/kirbyRepo/android/android_hud_app/update_kirby.sh

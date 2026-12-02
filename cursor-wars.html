@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kirby uX Bubble — Jirby PhysX Cursor Wars & Stick Fighter</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: radial-gradient(circle at 30% 20%, #1a1033 0%, #0b0816 65%, #05030a 100%);
+      color: #f4f1ff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      cursor: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    .hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      z-index: 10;
+      background: rgba(15, 11, 30, 0.72);
+      border: 1px solid rgba(255, 130, 200, 0.35);
+      border-radius: 14px;
+      padding: 12px 16px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+      max-width: 390px;
+      pointer-events: auto;
+      cursor: default;
+    }
+    .hud h1 {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #ff85cc;
+      margin-bottom: 6px;
+    }
+    .hud p {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #cfc6eb;
+      margin-bottom: 8px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button {
+      background: linear-gradient(135deg, #ff5ea8, #9b5cff);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    button:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    button:active { transform: translateY(1px); }
+    .stats {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #9be7ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <h1>✨ Kirby uX Bubble: Jirby PhysX Cursor Wars</h1>
+    <p>
+      <b>Drag</b> the Main uX Bubble with your draftalong cursor.<br/>
+      <b>Click / Space</b>: Jirby paunches off the main bubble &amp; throws PhysX bubbles!<br/>
+      <b>Right-Click / S</b>: Spawn Stick Fighter • <b>R</b>: Spawn Roamer (Paladin / Detective / Gumsby)
+    </p>
+    <div class="controls">
+      <button id="btnPaunch">🥊 Jirby Paunch!</button>
+      <button id="btnStick">🥷 +Stick Fighter</button>
+      <button id="btnRoamer">🛡️ +Gary / Roamer</button>
+      <button id="btnGravity">🌌 Toggle Zero-G</button>
+      <button id="btnClear">🧹 Clear Bubbles</button>
+    </div>
+    <div class="stats" id="stats">Bubbles: 0 | Fighters: 0 | Roamers: 0 | Score: 0</div>
+  </div>
+
+  <canvas id="arena"></canvas>
+
+  <script>
+    const canvas = document.getElementById('arena');
+    const ctx = canvas.getContext('2d');
+    const statsEl = document.getElementById('stats');
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W;
+      canvas.height = H;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Global state
+    let gravity = 0.28;
+    let zeroG = false;
+    let score = 0;
+    let tick = 0;
+
+    // Draftalong Cursor
+    const cursor = {
+      x: W * 0.5,
+      y: H * 0.5,
+      vx: 0,
+      vy: 0,
+      down: false,
+      draggingMain: false,
+      trail: []
+    };
+
+    // Main uX Bubble
+    const mainBubble = {
+      x: W * 0.5,
+      y: H * 0.45,
+      vx: 0,
+      vy: 0,
+      r: 54,
+      squash: 1,
+      hue: 330
+    };
+
+    // Jirby (the paunching sidekick)
+    const jirby = {
+      x: mainBubble.x - 70,
+      y: mainBubble.y,
+      vx: 0,
+      vy: 0,
+      r: 22,
+      paunchTimer: 0,
+      facing: 1
+    };
+
+    const bubbles = [];
+    const stickFighters = [];
+    const roamers = [];
+    const rivalCursors = [];
+    const particles = [];
+
+    function spawnParticles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1.5 + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp,
+          life: 24 + Math.random() * 20,
+          maxLife: 44,
+          color,
+          r: 2 + Math.random() * 3
+        });
+      }
+    }
+
+    // Jirby paunches off main bubble and throws PhysX bubbles
+    function jirbyPaunch(targetX = cursor.x, targetY = cursor.y) {
+      const dx = targetX - mainBubble.x;
+      const dy = targetY - mainBubble.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      // Jirby recoils off the main bubble
+      jirby.x = mainBubble.x - nx * (mainBubble.r + 12);
+      jirby.y = mainBubble.y - ny * (mainBubble.r + 12);
+      jirby.vx = -nx * 9;
+      jirby.vy = -ny * 9 - 2;
+      jirby.paunchTimer = 18;
+      jirby.facing = nx >= 0 ? 1 : -1;
+
+      // Main bubble squashes & recoils slightly
+      mainBubble.squash = 1.28;
+      mainBubble.vx -= nx * 3.5;
+      mainBubble.vy -= ny * 3.5;
+
+      // Throw 2-3 PhysX bubbles
+      const count = 2 + (Math.random() > 0.5 ? 1 : 0);
+      for (let i = 0; i < count; i++) {
+        const spread = (i - (count - 1) / 2) * 0.22;
+        const angle = Math.atan2(ny, nx) + spread;
+        const speed = 10 + Math.random() * 5;
+        bubbles.push({
+          x: mainBubble.x + Math.cos(angle) * (mainBubble.r + 14),
+          y: mainBubble.y + Math.sin(angle) * (mainBubble.r + 14),
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 14 + Math.random() * 14,
+          hue: (mainBubble.hue + Math.random() * 120) % 360,
+          life: 600,
+          bounces: 0
+        });
+      }
+      spawnParticles(mainBubble.x + nx * mainBubble.r, mainBubble.y + ny * mainBubble.r, '#ff85cc', 12);
+    }
+
+    function spawnStickFighter(x = Math.random() * (W - 120) + 60, y = H - 140) {
+      stickFighters.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 4,
+        vy: -4,
+        hp: 100,
+        facing: Math.random() > 0.5 ? 1 : -1,
+        action: 'idle',
+        actionTimer: 0,
+        color: `hsl(${Math.floor(Math.random() * 360)}, 90%, 68%)`
+      });
+    }
+
+    const ROAMER_TYPES = [
+      { role: 'Paladin', name: 'Gary', color: '#ffd166', line: 'Halt, bubble fiend!' },
+      { role: 'Detective', name: 'Inspector', color: '#72efdd', line: 'Clues point to Jirby...' },
+      { role: 'Gumsby', name: 'Gumsby', color: '#52b788', line: '*bouncy clay noises*' }
+    ];
+
+    function spawnRoamer(x = Math.random() * (W - 120) + 60) {
+      const tpl = ROAMER_TYPES[Math.floor(Math.random() * ROAMER_TYPES.length)];
+      roamers.push({
+        x,
+        y: H - 36,
+        vx: (Math.random() > 0.5 ? 1 : -1) * (1.2 + Math.random() * 1.4),
+        role: tpl.role,
+        name: tpl.name,
+        color: tpl.color,
+        line: tpl.line,
+        chatTimer: 120 + Math.floor(Math.random() * 120),
+        bouncePhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    function spawnRivalCursor() {
+      rivalCursors.push({
+        x: Math.random() * W,
+        y: Math.random() * (H * 0.6),
+        vx: (Math.random() - 0.5) * 4,
+        vy: (Math.random() - 0.5) * 4,
+        hp: 3,
+        label: Math.random() > 0.5 ? 'AlbinoSheep.swf' : 'FlashCursor'
+      });
+    }
+
+    // Seed initial entities
+    for (let i = 0; i < 3; i++) spawnStickFighter();
+    for (let i = 0; i < 3; i++) spawnRoamer();
+    for (let i = 0; i < 2; i++) spawnRivalCursor();
+
+    // Input handlers
+    canvas.addEventListener('mousemove', (e) => {
+      cursor.vx = e.clientX - cursor.x;
+      cursor.vy = e.clientY - cursor.y;
+      cursor.x = e.clientX;
+      cursor.y = e.clientY;
+      cursor.trail.push({ x: cursor.x, y: cursor.y, life: 16 });
+      if (cursor.trail.length > 24) cursor.trail.shift();
+
+      if (cursor.draggingMain) {
+        mainBubble.x = cursor.x;
+        mainBubble.y = cursor.y;
+        mainBubble.vx = cursor.vx * 0.65;
+        mainBubble.vy = cursor.vy * 0.65;
+      }
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 2) {
+        spawnStickFighter(e.clientX, e.clientY);
+        return;
+      }
+      cursor.down = true;
+      const d = Math.hypot(e.clientX - mainBubble.x, e.clientY - mainBubble.y);
+      if (d <= mainBubble.r + 12) {
+        cursor.draggingMain = true;
+      } else {
+        jirbyPaunch(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      cursor.down = false;
+      cursor.draggingMain = false;
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' || e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        jirbyPaunch(cursor.x, cursor.y);
+      } else if (e.key === 's' || e.key === 'S') {
+        spawnStickFighter(cursor.x, cursor.y);
+      } else if (e.key === 'r' || e.key === 'R') {
+        spawnRoamer(cursor.x);
+      }
+    });
+
+    // HUD Buttons
+    document.getElementById('btnPaunch').onclick = () => jirbyPaunch(W * 0.5 + (Math.random() - 0.5) * 300, H * 0.3);
+    document.getElementById('btnStick').onclick = () => spawnStickFighter();
+    document.getElementById('btnRoamer').onclick = () => spawnRoamer();
+    document.getElementById('btnGravity').onclick = () => {
+      zeroG = !zeroG;
+      gravity = zeroG ? 0 : 0.28;
+    };
+    document.getElementById('btnClear').onclick = () => { bubbles.length = 0; };
+
+    function update() {
+      tick++;
+
+      // Main uX Bubble physics
+      if (!cursor.draggingMain) {
+        mainBubble.vy += gravity * 0.25;
+        mainBubble.x += mainBubble.vx;
+        mainBubble.y += mainBubble.vy;
+        mainBubble.vx *= 0.985;
+        mainBubble.vy *= 0.985;
+
+        if (mainBubble.x - mainBubble.r < 0) { mainBubble.x = mainBubble.r; mainBubble.vx *= -0.8; }
+        if (mainBubble.x + mainBubble.r > W) { mainBubble.x = W - mainBubble.r; mainBubble.vx *= -0.8; }
+        if (mainBubble.y - mainBubble.r < 0) { mainBubble.y = mainBubble.r; mainBubble.vy *= -0.8; }
+        if (mainBubble.y + mainBubble.r > H - 24) {
+          mainBubble.y = H - 24 - mainBubble.r;
+          mainBubble.vy *= -0.78;
+        }
+      }
+      mainBubble.squash += (1 - mainBubble.squash) * 0.15;
+      mainBubble.hue = (mainBubble.hue + 0.3) % 360;
+
+      // Jirby orbits / follows main bubble
+      if (jirby.paunchTimer > 0) jirby.paunchTimer--;
+      const orbitX = mainBubble.x - jirby.facing * (mainBubble.r + 34);
+      const orbitY = mainBubble.y + Math.sin(tick * 0.08) * 14;
+      jirby.vx += (orbitX - jirby.x) * 0.06;
+      jirby.vy += (orbitY - jirby.y) * 0.06;
+      jirby.vx *= 0.82;
+      jirby.vy *= 0.82;
+      jirby.x += jirby.vx;
+      jirby.y += jirby.vy;
+
+      // PhysX Bubbles
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        b.vy += gravity;
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= 0.996;
+        b.vy *= 0.996;
+        b.life--;
+
+        // Wall & floor bounces
+        if (b.x - b.r < 0) { b.x = b.r; b.vx *= -0.88; b.bounces++; }
+        if (b.x + b.r > W) { b.x = W - b.r; b.vx *= -0.88; b.bounces++; }
+        if (b.y - b.r < 0) { b.y = b.r; b.vy *= -0.88; b.bounces++; }
+        if (b.y + b.r > H - 24) {
+          b.y = H - 24 - b.r;
+          b.vy *= -0.86;
+          b.bounces++;
+        }
+
+        // Bubble-to-bubble elastic collision
+        for (let j = i - 1; j >= 0; j--) {
+          const b2 = bubbles[j];
+          const dx = b2.x - b.x;
+          const dy = b2.y - b.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = b.r + b2.r;
+          if (dist > 0 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) * 0.5;
+            b.x -= nx * overlap;
+            b.y -= ny * overlap;
+            b2.x += nx * overlap;
+            b2.y += ny * overlap;
+
+            const dvx = b.vx - b2.vx;
+            const dvy = b.vy - b2.vy;
+            const dot = dvx * nx + dvy * ny;
+            if (dot > 0) {
+              b.vx -= dot * nx;
+              b.vy -= dot * ny;
+              b2.vx += dot * nx;
+              b2.vy += dot * ny;
+            }
+          }
+        }
+
+        // Hit rival cursors
+        for (let k = rivalCursors.length - 1; k >= 0; k--) {
+          const rc = rivalCursors[k];
+          if (Math.hypot(b.x - rc.x, b.y - rc.y) < b.r + 16) {
+            rc.vx += b.vx * 0.6;
+            rc.vy += b.vy * 0.6;
+            rc.hp--;
+            b.vx *= -0.7;
+            b.vy *= -0.7;
+            spawnParticles(rc.x, rc.y, '#9be7ff', 10);
+            if (rc.hp <= 0) {
+              score += 100;
+              rivalCursors.splice(k, 1);
+              setTimeout(spawnRivalCursor, 1800);
+            }
+          }
+        }
+
+        if (b.life <= 0) bubbles.splice(i, 1);
+      }
+
+      // Stick Fighters
+      for (const sf of stickFighters) {
+        sf.vy += gravity || 0.25;
+        sf.x += sf.vx;
+        sf.y += sf.vy;
+
+        if (sf.y > H - 24) {
+          sf.y = H - 24;
+          sf.vy = 0;
+          sf.vx *= 0.88;
+        }
+        if (sf.x < 20) { sf.x = 20; sf.vx *= -1; sf.facing = 1; }
+        if (sf.x > W - 20) { sf.x = W - 20; sf.vx *= -1; sf.facing = -1; }
+
+        if (sf.actionTimer > 0) {
+          sf.actionTimer--;
+        } else if (Math.random() < 0.03) {
+          sf.action = Math.random() > 0.5 ? 'kick' : 'jump';
+          sf.actionTimer = 22;
+          if (sf.action === 'jump') {
+            sf.vy = -7 - Math.random() * 4;
+            sf.vx = (Math.random() - 0.5) * 6;
+            sf.facing = sf.vx >= 0 ? 1 : -1;
+          }
+        }
+
+        // Knocked by bubbles
+        for (const b of bubbles) {
+          if (Math.hypot(b.x - sf.x, b.y - (sf.y - 24)) < b.r + 18) {
+            sf.vx += b.vx * 0.35;
+            sf.vy -= 3;
+            sf.action = 'kick';
+            sf.actionTimer = 15;
+          }
+        }
+      }
+
+      // Roamers (Paladins, Detectives, Gumsbies)
+      for (const r of roamers) {
+        r.x += r.vx;
+        r.bouncePhase += 0.12;
+        if (r.x < 30 || r.x > W - 30) r.vx *= -1;
+        r.chatTimer--;
+        if (r.chatTimer <= -90) r.chatTimer = 160 + Math.floor(Math.random() * 140);
+      }
+
+      // Rival Cursors
+      for (const rc of rivalCursors) {
+        rc.vx += (mainBubble.x - rc.x) * 0.0012;
+        rc.vy += (mainBubble.y - rc.y) * 0.0012;
+        rc.vx = Math.max(-5, Math.min(5, rc.vx));
+        rc.vy = Math.max(-5, Math.min(5, rc.vy));
+        rc.x += rc.vx;
+        rc.y += rc.vy;
+        if (rc.x < 10 || rc.x > W - 10) rc.vx *= -1;
+        if (rc.y < 10 || rc.y > H - 40) rc.vy *= -1;
+      }
+
+      // Cursor trail & particles
+      for (let i = cursor.trail.length - 1; i >= 0; i--) {
+        cursor.trail[i].life--;
+        if (cursor.trail[i].life <= 0) cursor.trail.splice(i, 1);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      statsEl.textContent = `Bubbles: ${bubbles.length} | Fighters: ${stickFighters.length} | Roamers: ${roamers.length} | Score: ${score}`;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Floor / Wall line
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fillRect(0, H - 24, W, 24);
+      ctx.strokeStyle = 'rgba(255, 133, 204, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(0, H - 24);
+      ctx.lineTo(W, H - 24);
+      ctx.stroke();
+
+      // Draftalong cursor trail
+      for (let i = 0; i < cursor.trail.length; i++) {
+        const t = cursor.trail[i];
+        ctx.fillStyle = `rgba(255, 133, 204, ${t.life / 28})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, 4 * (t.life / 16), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Main uX Bubble
+      ctx.save();
+      ctx.translate(mainBubble.x, mainBubble.y);
+      ctx.scale(mainBubble.squash, 2 - mainBubble.squash);
+      const grad = ctx.createRadialGradient(-14, -14, 8, 0, 0, mainBubble.r);
+      grad.addColorStop(0, '#fff0f8');
+      grad.addColorStop(0.5, `hsla(${mainBubble.hue}, 95%, 70%, 0.85)`);
+      grad.addColorStop(1, `hsla(${(mainBubble.hue + 40) % 360}, 90%, 50%, 0.35)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, mainBubble.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Cute Kirby-like face on uX Bubble
+      ctx.fillStyle = '#1b0e2e';
+      ctx.beginPath();
+      ctx.ellipse(-12, -4, 4, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(12, -4, 4, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff5ea8';
+      ctx.beginPath();
+      ctx.ellipse(-20, 6, 6, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(20, 6, 6, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Jirby
+      ctx.save();
+      ctx.translate(jirby.x, jirby.y);
+      ctx.fillStyle = jirby.paunchTimer > 0 ? '#ffbe0b' : '#ff70a6';
+      ctx.beginPath();
+      ctx.arc(0, 0, jirby.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#1b0e2e';
+      ctx.fillRect(jirby.facing * 4 - 2, -5, 3, 6);
+      ctx.fillRect(jirby.facing * 10 - 2, -5, 3, 6);
+      ctx.restore();
+
+      // PhysX Bubbles
+      for (const b of bubbles) {
+        ctx.fillStyle = `hsla(${b.hue}, 95%, 68%, 0.65)`;
+        ctx.strokeStyle = `hsla(${b.hue}, 100%, 88%, 0.9)`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Stick Fighters
+      for (const sf of stickFighters) {
+        ctx.save();
+        ctx.translate(sf.x, sf.y);
+        ctx.strokeStyle = sf.color;
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        // Head
+        ctx.beginPath();
+        ctx.arc(0, -36, 6, 0, Math.PI * 2);
+        ctx.stroke();
+        // Body
+        ctx.beginPath();
+        ctx.moveTo(0, -30);
+        ctx.lineTo(0, -14);
+        // Arms
+        ctx.moveTo(0, -26);
+        ctx.lineTo(sf.facing * (sf.action === 'kick' ? 14 : 9), -20);
+        ctx.moveTo(0, -26);
+        ctx.lineTo(-sf.facing * 8, -18);
+        // Legs
+        ctx.moveTo(0, -14);
+        ctx.lineTo(sf.facing * (sf.action === 'kick' ? 16 : 7), sf.action === 'kick' ? -18 : 0);
+        ctx.moveTo(0, -14);
+        ctx.lineTo(-sf.facing * 7, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Roamers (Paladins, Detectives, Gumsbies)
+      for (const r of roamers) {
+        const bob = Math.abs(Math.sin(r.bouncePhase)) * 6;
+        ctx.save();
+        ctx.translate(r.x, r.y - bob);
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.roundRect(-10, -22, 20, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#111';
+        ctx.fillRect(-5, -16, 3, 3);
+        ctx.fillRect(2, -16, 3, 3);
+
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${r.name}`, 0, -27);
+
+        if (r.chatTimer > 0) {
+          ctx.fillStyle = 'rgba(0,0,0,0.65)';
+          ctx.fillRect(-58, -50, 116, 16);
+          ctx.fillStyle = '#ffe5ec';
+          ctx.font = '10px sans-serif';
+          ctx.fillText(r.line, 0, -39);
+        }
+        ctx.restore();
+      }
+
+      // Rival Cursors
+      for (const rc of rivalCursors) {
+        ctx.save();
+        ctx.translate(rc.x, rc.y);
+        ctx.fillStyle = '#ff4d6d';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(14, 6);
+        ctx.lineTo(6, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '10px monospace';
+        ctx.fillText(rc.label, 12, 20);
+        ctx.restore();
+      }
+
+      // Particles
+      for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.life / p.maxLife;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Custom Draftalong Cursor
+      ctx.save();
+      ctx.translate(cursor.x, cursor.y);
+      ctx.fillStyle = cursor.draggingMain ? '#ffbe0b' : '#ffffff';
+      ctx.strokeStyle = '#ff5ea8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(16, 7);
+      ctx.lineTo(7, 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
