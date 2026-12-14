@@ -48,3 +48,5 @@ See [`win11/README.md`](./win11/README.md) for 1-click safe-mode launchers.
 - [ ] **Interactive Kirby Beach Ball Overlay:** Physics-driven floating beach ball in `KirbyNativeOverlayService` that Kirby can chase, bonk, and act upon.
 - [ ] **Android OS Bubble (`BubbleMetadata`):** Native Android bubble integration for expanding the MindMesh portal/chat sheet.
 - [ ] **Windows 11 Polish:** Further testing & polish for `win11/` and `kirby_magician_tac` modules.
+
+> **Terms of Service:** By using, cloning, or referencing this repository, you agree to [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md).
