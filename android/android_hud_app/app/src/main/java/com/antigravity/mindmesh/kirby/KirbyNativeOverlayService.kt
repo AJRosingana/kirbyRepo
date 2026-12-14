@@ -172,10 +172,10 @@ class KirbyNativeOverlayService : Service() {
     // Timing for flying bubble spawns
     private var ticksSinceLastFlyingBubble = 0
 
-    // Sprite Moods & Faces
-    private val roamFaces = listOf("*(^o^)*", "(>‿<)", "(★ω★)", "(•̀ᴗ•́)و", "(੭ˊᵕˋ)੭")
-    private val sprintFaces = listOf("ε=ε=┌( >‿<)┘", "ε=ε=┌(★ω★)┘", "ε=ε=┌( ^o^)┘", "└(•̀ᴗ•́)┐ =3=3")
-    private val snoozeFace = "(u.uz) *zZz*"
+    // Sprite Moods & Faces (dynamically swapped via applySkinProfile)
+    private var roamFaces = listOf("*(^o^)*", "(>‿<)", "(★ω★)", "(•̀ᴗ•́)و", "(੭ˊᵕˋ)੭")
+    private var sprintFaces = listOf("ε=ε=┌( >‿<)┘", "ε=ε=┌(★ω★)┘", "ε=ε=┌( ^o^)┘", "└(•̀ᴗ•́)┐ =3=3")
+    private var snoozeFace = "(u.uz) *zZz*"
 
     // Attached Dialogue Lines (Dynamically augmented from kirby_action_cards.json)
     private var trailingQuotes = listOf(
@@ -263,13 +263,7 @@ class KirbyNativeOverlayService : Service() {
             }
             ACTION_SET_SKIN -> {
                 val skinId = intent.getStringExtra(EXTRA_SKIN_ID) ?: "kirby"
-                currentSkinId = skinId
-                val label = when (skinId) {
-                    "bugdroid_core" -> "🤖 Android Bot (Bugdroid) active!"
-                    "tac_companion" -> "🐱 Tac Companion active!"
-                    else -> "🌸 Classic Kirby active!"
-                }
-                popTrailingBubble(label, 0xFF3DDC84.toInt())
+                applySkinProfile(skinId)
             }
             ACTION_SET_OVERLAY -> {
                 isOverlayEnabled = intent.getBooleanExtra(EXTRA_OVERLAY_ENABLED, true)
@@ -294,6 +288,111 @@ class KirbyNativeOverlayService : Service() {
         }
         return START_STICKY
     }
+
+    private fun applySkinProfile(skinId: String) {
+        currentSkinId = skinId
+        val (accentColor, faces, sprints, snooze, quotes, chirps, welcomeMsg) = when (skinId) {
+            "car_fox" -> SkinVisualProfile(
+                accentColor = 0xFFFF8C24.toInt(),
+                roamFaces = listOf("🦊📋(^ᴥ^)", "🦊🔧(•̀ᴥ•́)", "🦊🏎️(>ᴥ<)", "🦊👔(^ω^)", "🦊🔍(★ᴥ★)"),
+                sprintFaces = listOf("ε=ε=┌🦊🏎️(>ᴥ<)┘", "ε=ε=┌🦊🔧(★ᴥ★)┘", "└🦊📋(•̀ᴥ•́)┐ =3=3"),
+                snoozeFace = "🦊(uᴥuz) *zZz*",
+                quotes = listOf(
+                    "Show me the CarFox! Clean mesh history! 📋🦊",
+                    "Zero accidents, 1-owner Tensor G4! 🔧",
+                    "VIN & packet ledger verified 100%! 🏎️",
+                    "Tuxedo pressed, wrench ready! 👔🦊"
+                ),
+                chirps = listOf("CarFox! 🦊📋", "Clean VIN! ✅", "Vroom! 🏎️", "0 Accidents! 🔧", "Show Me! 📄", "Turbo Fox! 🧡"),
+                welcomeMsg = "🦊📋 CarFox Inspector Skin Active!"
+            )
+            "mynt_fox" -> SkinVisualProfile(
+                accentColor = 0xFF50C896.toInt(),
+                roamFaces = listOf("🦊🌿(^ᴥ^)", "🦊📶(•̀ᴥ•́)و", "🦊💚(>ᴥ<)", "🦊✨(★ᴥ★)", "🦊📱(੭ˊᴥˋ)੭"),
+                sprintFaces = listOf("ε=ε=┌🦊🌿(>ᴥ<)┘", "ε=ε=┌🦊📶(★ᴥ★)┘", "└🦊💚(•̀ᴥ•́)┐ =3=3"),
+                snoozeFace = "🦊🌿(uᴥuz) *minty zZz*",
+                quotes = listOf(
+                    "Fresh Mynt Fox! 5G mesh bars maxed! 🌿🦊",
+                    "Zero bloat, ultra-thrift compute! 💚",
+                    "Minty fresh packets on Node-A! 📶✨",
+                    "Smart savings & crisp latency! 🍃🦊"
+                ),
+                chirps = listOf("Mynt Fresh! 🌿", "5G Full Bars! 📶", "Minty Poyo! 💚", "Zero Bloat! ✨", "Foxy Thrift! 🦊", " Crisp Signal! 📱"),
+                welcomeMsg = "🦊🌿 Mynt Fox Skin Active!"
+            )
+            "bugdroid_core" -> SkinVisualProfile(
+                accentColor = 0xFF3DDC84.toInt(),
+                roamFaces = listOf("🤖(^‿^)", "🤖⚡(•̀_•́)", "🤖📡(★_★)", "🤖💚(•‿•)"),
+                sprintFaces = listOf("ε=ε=┌🤖( >_>)┘", "ε=ε=┌🤖⚡(★_★)┘"),
+                snoozeFace = "🤖( -_-) *standby*",
+                quotes = listOf(
+                    "Bugdroid Node-A Peer online! 🤖💚",
+                    "AVF Debian VM & ADB synced! 📡",
+                    "Tensor G4 LiteRT nominal! ⚡"
+                ),
+                chirps = listOf("Beep Poyo! 🤖", "ADB Ready! 💚", "Antenna Ping! 📡", "Node-A! ⚡"),
+                welcomeMsg = "🤖 Android Bot (Bugdroid) Active!"
+            )
+            "tac_companion" -> SkinVisualProfile(
+                accentColor = 0xFFA855F7.toInt(),
+                roamFaces = listOf("🐱🎒(•̀ω•́)", "🐱✨(^･ω･^)", "🐱🪄(>ω<)", "🐱🐾(★ω★)"),
+                sprintFaces = listOf("ε=ε=┌🐱🎒(>ω<)┘", "└🐱🐾(★ω★)┐ =3=3"),
+                snoozeFace = "🐱(u.uz) *purr*",
+                quotes = listOf(
+                    "Tac sleight-of-hand ready! 🐱🎒",
+                    "Hehehe, mind your cursor! 🐾✨",
+                    "Dual-display scout reporting! 🖥️🐱"
+                ),
+                chirps = listOf("Nya-Poyo! 🐱", "Cursor Snatch! 🎒", "Sleight! ✨", "Tac Team! 🐾"),
+                welcomeMsg = "🐱 Tac Companion Skin Active!"
+            )
+            else -> SkinVisualProfile(
+                accentColor = 0xFFFF79C6.toInt(),
+                roamFaces = listOf("*(^o^)*", "(>‿<)", "(★ω★)", "(•̀ᴗ•́)و", "(੭ˊᵕˋ)੭"),
+                sprintFaces = listOf("ε=ε=┌( >‿<)┘", "ε=ε=┌(★ω★)┘", "ε=ε=┌( ^o^)┘", "└(•̀ᴗ•́)┐ =3=3"),
+                snoozeFace = "(u.uz) *zZz*",
+                quotes = listOf(
+                    "Poyo! MindMesh active! 🌸",
+                    "Autonomous Agent on Duty! 🫡",
+                    "Tensor TPU running cozy! ☕",
+                    "3 Dev Envs Synced & Locked! ✨",
+                    "Overclocking Tensor G4! ⭐",
+                    "Pixel 9 Pro XL Companion! 💕"
+                ),
+                chirps = listOf(
+                    "Poyo! ✨", "⭐ Star Shard!", "Wheee! 💨", "Boing! 💫",
+                    "Tensor G4 ☕", "Zoom zoom! 🚀", "Poyo poyo! 🌸", "Pop! 🫧"
+                ),
+                welcomeMsg = "🌸 Classic Kirby Active!"
+            )
+        }
+
+        roamFaces = faces
+        sprintFaces = sprints
+        snoozeFace = snooze
+        trailingQuotes = quotes
+        flyingBubbleChirps = chirps
+
+        if (::kirbySprite.isInitialized) {
+            kirbySprite.setTextColor(accentColor)
+            kirbySprite.text = roamFaces[Random.nextInt(roamFaces.size)]
+            applySpriteTransform()
+        }
+        if (::trailingSpeechBubble.isInitialized) {
+            popTrailingBubble(welcomeMsg, accentColor)
+        }
+        updateForegroundNotification()
+    }
+
+    private data class SkinVisualProfile(
+        val accentColor: Int,
+        val roamFaces: List<String>,
+        val sprintFaces: List<String>,
+        val snoozeFace: String,
+        val quotes: List<String>,
+        val chirps: List<String>,
+        val welcomeMsg: String
+    )
 
     override fun onCreate() {
         super.onCreate()
@@ -356,10 +455,17 @@ class KirbyNativeOverlayService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val skinBadge = when (currentSkinId) {
+            "car_fox" -> "CarFox"
+            "mynt_fox" -> "Mynt Fox"
+            "bugdroid_core" -> "Bugdroid"
+            "tac_companion" -> "Tac"
+            else -> "Kirby"
+        }
         val title = if (isScarceMode) {
-            if (isGamingAutoHidden) "Kirby Scarce Mode (Gaming Auto-Hide)" else "Kirby Scarce Mode (Hidden)"
+            if (isGamingAutoHidden) "$skinBadge Scarce Mode (Gaming Auto-Hide)" else "$skinBadge Scarce Mode (Hidden)"
         } else {
-            "Kirby Autonomous Companion Active"
+            "$skinBadge Autonomous Companion Active"
         }
         val body = if (isScarceMode) {
             "Idle animations suppressed • Touch-passthrough chime-ins only"

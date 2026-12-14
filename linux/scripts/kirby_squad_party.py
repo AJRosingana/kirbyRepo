@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @version 0.4.2
 """
 🌸 KIRBY MULTI-SQUAD & PARTY ENGINE (kirby_squad_party.py) 🌸
 ================================================================================
@@ -272,6 +273,48 @@ DEFAULT_ROSTER: Dict[str, Dict[str, Any]] = {
             "Danger lurks in the background processes. I will guard the perimeter.",
             "No words needed. Just action.",
             "A silent star still shines in the deepest night."
+        ]
+    },
+    "car_fox": {
+        "id": "car_fox",
+        "name": "CarFox Kirby",
+        "title": "VIN & Mesh Telemetry Inspector",
+        "icon": "🦊",
+        "ascii": "🦊📋(^ᴥ^)",
+        "color": "\033[38;5;208m",
+        "color_hex": "#ff8c24",
+        "ability": "Show Me The CarFox & Ledger Audit",
+        "personality": "Sharp, tuxedo-clad automotive & telemetry inspector with zero tolerance for hidden lemons.",
+        "level": 9,
+        "energy": 96,
+        "hunger": 25,
+        "mood": "Clean Title",
+        "dialogues": [
+            "Show me the CarFox! Zero accidents on this mesh! 🦊📋",
+            "1-owner Tensor G4 with full service ledger verified! 🔧",
+            "Tuxedo pressed, clipboard ready — let's inspect the packets! 🏎️",
+            "Clean VIN, clean SHA-256 sums! ✅"
+        ]
+    },
+    "mynt_fox": {
+        "id": "mynt_fox",
+        "name": "Mynt Fox Kirby",
+        "title": "5G Signal & Thrift Compute Scout",
+        "icon": "🌿",
+        "ascii": "🦊🌿(^ᴥ^)",
+        "color": C_GREEN,
+        "color_hex": "#50c896",
+        "ability": "Minty 5G Signal Boost & Zero-Bloat Thrift",
+        "personality": "Breezy, crisp, budget-savvy wireless fox who keeps compute and latency ultra-lean.",
+        "level": 9,
+        "energy": 98,
+        "hunger": 15,
+        "mood": "Minty Fresh",
+        "dialogues": [
+            "Fresh Mynt Fox! 5G mesh bars maxed out! 🦊🌿",
+            "Zero bloat, ultra-thrift local compute! 💚",
+            "Why pay full quota when T0 scripts run for pennies? 📶✨",
+            "Minty fresh packets cruising across Node-A! 🍃"
         ]
     }
 }
