@@ -1,0 +1,20 @@
+{
+  "id": "car_fox",
+  "version": "2.0.0",
+  "display_name": "CarFox (Node-B VIN & Telemetry Inspector)",
+  "role": "telemetry_inspector",
+  "node_binding": "Node-B",
+  "palette": {
+    "primary": "#ff8c24",
+    "secondary": "#1e293b",
+    "accent": "#fde047",
+    "surface": "rgba(20, 14, 10, 0.74)"
+  },
+  "states": ["IDLE", "SHOW_CAR_FACTS", "CLIPBOARD_CHECK", "TURBO_LAP", "SLEEP"],
+  "telemetry_bindings": [
+    "mesh_orchestration_vitals",
+    "packet_history_ledger",
+    "node_b_cpu_thermal",
+    "tailscale_mesh_latency"
+  ]
+}

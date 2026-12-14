@@ -38,6 +38,30 @@ object HudActorRegistryV2 {
             nodeBinding = "Mesh",
             primaryColorHex = "#3ddc84",
             states = listOf("SWARM_IDLE", "SWARM_SYNC", "SWARM_SCAN", "SWARM_ALERT")
+        ),
+        "tac_companion" to HudActorManifestV2(
+            id = "tac_companion",
+            displayName = "Tac Companion (Sleight Scout)",
+            role = "companion_scout",
+            nodeBinding = "Node-A",
+            primaryColorHex = "#a855f7",
+            states = listOf("IDLE", "STEAL_CURSOR", "PEEK", "PURR", "SLEEP")
+        ),
+        "car_fox" to HudActorManifestV2(
+            id = "car_fox",
+            displayName = "CarFox (VIN & Telemetry Inspector)",
+            role = "telemetry_inspector",
+            nodeBinding = "Node-B",
+            primaryColorHex = "#ff8c24",
+            states = listOf("IDLE", "SHOW_CAR_FACTS", "CLIPBOARD_CHECK", "TURBO_LAP", "SLEEP")
+        ),
+        "mynt_fox" to HudActorManifestV2(
+            id = "mynt_fox",
+            displayName = "Mynt Fox (5G Signal & Savings Scout)",
+            role = "signal_scout",
+            nodeBinding = "Node-A",
+            primaryColorHex = "#50c896",
+            states = listOf("IDLE", "MINT_SIGNAL_PING", "THRIFT_DASH", "CHILL_ROAM", "SLEEP")
         )
     )
 

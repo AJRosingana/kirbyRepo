@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- @version 0.4.2 -->
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -636,13 +637,13 @@
     <svg width="0" height="0" style="position: absolute;">
         <defs>
             <linearGradient id="kirbyGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#ff9ec5" />
-                <stop offset="65%" stop-color="#ff7bac" />
-                <stop offset="100%" stop-color="#f43f5e" />
+                <stop id="kirbyStop0" offset="0%" stop-color="#ff9ec5" />
+                <stop id="kirbyStop1" offset="65%" stop-color="#ff7bac" />
+                <stop id="kirbyStop2" offset="100%" stop-color="#f43f5e" />
             </linearGradient>
             <linearGradient id="shoeGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#e11d48" />
-                <stop offset="100%" stop-color="#9f1239" />
+                <stop id="shoeStop0" offset="0%" stop-color="#e11d48" />
+                <stop id="shoeStop1" offset="100%" stop-color="#9f1239" />
             </linearGradient>
             <linearGradient id="starGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#fef08a" />
@@ -688,6 +689,20 @@
 
             <!-- Kirby Vector Graphic -->
             <svg id="kirbySvg" viewBox="0 0 110 110" width="110" height="110">
+                <!-- Fluffy Fox Tail (visible on CarFox & Mynt Fox skins) -->
+                <g id="foxTailGroup" style="display:none;">
+                    <path id="foxTailBase" d="M 88,76 Q 112,56 106,36 Q 94,40 84,60 Z" fill="#f97316" />
+                    <path d="M 100,48 Q 109,41 106,36 Q 98,38 94,46 Z" fill="#ffffff" />
+                </g>
+
+                <!-- Pointed Fox Ears (visible on CarFox & Mynt Fox skins) -->
+                <g id="foxEarsGroup" style="display:none;">
+                    <polygon id="foxEarOuterL" points="18,32 10,3 38,16" fill="#f97316" />
+                    <polygon id="foxEarInnerL" points="20,27 15,9 33,18" fill="#fff7ed" />
+                    <polygon id="foxEarOuterR" points="92,32 100,3 72,16" fill="#f97316" />
+                    <polygon id="foxEarInnerR" points="90,27 95,9 77,18" fill="#fff7ed" />
+                </g>
+
                 <!-- Left Foot (Shoe) -->
                 <ellipse id="kirbyShoeL" cx="28" cy="94" rx="22" ry="14" class="kirby-shoe" transform="rotate(-15 28 94)" />
                 <!-- Right Foot (Shoe) -->
@@ -701,10 +716,29 @@
                 <!-- Main Kirby Body Sphere -->
                 <circle id="kirbySphere" cx="55" cy="54" r="44" class="kirby-body" />
 
+                <!-- Fox White Belly/Muzzle Patch + Skin Accessories -->
+                <ellipse id="foxMuzzlePatch" cx="55" cy="68" rx="27" ry="20" fill="#ffffff" opacity="0.88" style="display:none;" />
+                <circle id="foxNoseTip" cx="55" cy="56" r="3.2" fill="#1e293b" style="display:none;" />
+
+                <!-- CarFox Tuxedo Collar & Red Tie -->
+                <g id="carFoxTuxGroup" style="display:none;">
+                    <polygon points="43,80 55,90 48,96" fill="#1e293b" />
+                    <polygon points="67,80 55,90 62,96" fill="#1e293b" />
+                    <polygon points="55,82 51,95 55,99 59,95" fill="#dc2626" />
+                </g>
+
+                <!-- Mynt Fox Mint Leaf Crest & Glasses Rim -->
+                <g id="myntFoxCrestGroup" style="display:none;">
+                    <path d="M 55,11 Q 65,1 71,10 Q 63,17 55,11 Z" fill="#a7f3d0" stroke="#065f46" stroke-width="1.2" />
+                    <rect x="33" y="33" width="19" height="22" rx="6" fill="none" stroke="#064e3b" stroke-width="2" />
+                    <rect x="58" y="33" width="19" height="22" rx="6" fill="none" stroke="#064e3b" stroke-width="2" />
+                    <line x1="52" y1="44" x2="58" y2="44" stroke="#064e3b" stroke-width="2" />
+                </g>
+
                 <!-- Left Blush Cheek -->
-                <ellipse cx="28" cy="58" rx="8" ry="4.5" class="kirby-cheek" transform="rotate(-8 28 58)" />
+                <ellipse id="kirbyCheekL" cx="28" cy="58" rx="8" ry="4.5" class="kirby-cheek" transform="rotate(-8 28 58)" />
                 <!-- Right Blush Cheek -->
-                <ellipse cx="82" cy="58" rx="8" ry="4.5" class="kirby-cheek" transform="rotate(8 82 58)" />
+                <ellipse id="kirbyCheekR" cx="82" cy="58" rx="8" ry="4.5" class="kirby-cheek" transform="rotate(8 82 58)" />
 
                 <!-- Left Eye -->
                 <g id="kirbyEyeGroupL">
@@ -733,6 +767,7 @@
             <!-- Quick Action Dock under Kirby -->
             <div id="kirbyQuickBar">
                 <button class="quick-btn" title="Open Toolbox" onclick="openToolbox('launcher')">⭐</button>
+                <button class="quick-btn" title="Switch Skin (Kirby / CarFox / Mynt Fox)" onclick="cycleKirbySkin()">🦊</button>
                 <button class="quick-btn" title="Maxim Tomato Focus" onclick="openToolbox('pomodoro')">🍅</button>
                 <button class="quick-btn" title="Inhale Clipboard" onclick="openToolbox('cleaner')">🧹</button>
                 <button class="quick-btn" title="Poyo Soundboard" onclick="openToolbox('soundboard')">🎶</button>
@@ -754,12 +789,34 @@
 
         <div class="tool-tabs">
             <button class="tool-tab-btn active" data-tab="launcher" onclick="switchTab('launcher')">🚀 Quick Launch</button>
+            <button class="tool-tab-btn" data-tab="skins" onclick="switchTab('skins')">🦊 Skins</button>
             <button class="tool-tab-btn" data-tab="pomodoro" onclick="switchTab('pomodoro')">🍅 Maxim Focus</button>
             <button class="tool-tab-btn" data-tab="cleaner" onclick="switchTab('cleaner')">🧹 Inhale Cleaner</button>
             <button class="tool-tab-btn" data-tab="soundboard" onclick="switchTab('soundboard')">🎶 Soundboard</button>
             <button class="tool-tab-btn" data-tab="mesh" onclick="switchTab('mesh')">🌐 Mesh Telemetry</button>
             <button class="tool-tab-btn" data-tab="sanctuary" onclick="switchTab('sanctuary')">☁️ Sanctuary</button>
             <button class="tool-tab-btn" data-tab="safe" onclick="switchTab('safe')">⚡ Safe UX Shield</button>
+        </div>
+
+        <!-- Tab 1b: Companion Skins (Kirby / CarFox / Mynt Fox) -->
+        <div id="tab-skins" class="tool-content">
+            <div class="card-grid">
+                <div class="tool-card" onclick="setKirbySkin('kirby')">
+                    <div class="card-icon">🌸</div>
+                    <div class="card-name">Classic Kirby</div>
+                    <div class="card-desc">Original Dream Land pink puffball with ruby shoes &amp; Warp Star glow.</div>
+                </div>
+                <div class="tool-card" onclick="setKirbySkin('car_fox')">
+                    <div class="card-icon">🦊📋</div>
+                    <div class="card-name">CarFox Inspector</div>
+                    <div class="card-desc">Amber-orange fox ears &amp; tail, crisp tuxedo tie, and clean VIN/mesh history!</div>
+                </div>
+                <div class="tool-card" onclick="setKirbySkin('mynt_fox')">
+                    <div class="card-icon">🦊🌿</div>
+                    <div class="card-name">Mynt Fox Scout</div>
+                    <div class="card-desc">Mint-emerald tech fox with leaf crest, smart frames, and 5G thrift signal!</div>
+                </div>
+            </div>
         </div>
 
         <!-- Tab 1: Quick Launcher -->
@@ -1632,6 +1689,94 @@
                 // Fallback nominal values when disconnected
             }
         }
+        /* ==============================================================================
+         * 🦊 SKIN SWITCHER (Classic Kirby / CarFox / Mynt Fox)
+         * ============================================================================== */
+        const KIRBY_SKINS = {
+            kirby: {
+                label: '🌸 Classic Kirby',
+                stops: ['#ff9ec5', '#ff7bac', '#f43f5e'],
+                shoes: ['#e11d48', '#9f1239'],
+                cheek: '#fb7185',
+                fox: false,
+                tux: false,
+                mynt: false,
+                quote: '🌸 Classic Kirby active! Poyo!'
+            },
+            car_fox: {
+                label: '🦊📋 CarFox Inspector',
+                stops: ['#ffb347', '#ff8c24', '#ea580c'],
+                shoes: ['#1e293b', '#0f172a'],
+                cheek: '#fed7aa',
+                fox: true,
+                earOuter: '#f97316',
+                earInner: '#fff7ed',
+                tail: '#f97316',
+                tux: true,
+                mynt: false,
+                quote: '🦊📋 Show me the CarFox! Clean mesh history!'
+            },
+            mynt_fox: {
+                label: '🦊🌿 Mynt Fox Scout',
+                stops: ['#6ee7b7', '#50c896', '#059669'],
+                shoes: ['#064e3b', '#022c22'],
+                cheek: '#a7f3d0',
+                fox: true,
+                earOuter: '#10b981',
+                earInner: '#ecfdf5',
+                tail: '#10b981',
+                tux: false,
+                mynt: true,
+                quote: '🦊🌿 Fresh Mynt Fox! 5G mesh bars maxed!'
+            }
+        };
+        const SKIN_ORDER = ['kirby', 'car_fox', 'mynt_fox'];
+        let activeSkinId = localStorage.getItem('kirby_win11_skin') || 'kirby';
+
+        function setKirbySkin(skinId, silent = false) {
+            const s = KIRBY_SKINS[skinId] || KIRBY_SKINS.kirby;
+            activeSkinId = KIRBY_SKINS[skinId] ? skinId : 'kirby';
+            localStorage.setItem('kirby_win11_skin', activeSkinId);
+
+            document.getElementById('kirbyStop0').setAttribute('stop-color', s.stops[0]);
+            document.getElementById('kirbyStop1').setAttribute('stop-color', s.stops[1]);
+            document.getElementById('kirbyStop2').setAttribute('stop-color', s.stops[2]);
+            document.getElementById('shoeStop0').setAttribute('stop-color', s.shoes[0]);
+            document.getElementById('shoeStop1').setAttribute('stop-color', s.shoes[1]);
+            document.getElementById('kirbyCheekL').setAttribute('fill', s.cheek);
+            document.getElementById('kirbyCheekR').setAttribute('fill', s.cheek);
+
+            document.getElementById('foxEarsGroup').style.display = s.fox ? 'inline' : 'none';
+            document.getElementById('foxTailGroup').style.display = s.fox ? 'inline' : 'none';
+            document.getElementById('foxMuzzlePatch').style.display = s.fox ? 'inline' : 'none';
+            document.getElementById('foxNoseTip').style.display = s.fox ? 'inline' : 'none';
+            document.getElementById('carFoxTuxGroup').style.display = s.tux ? 'inline' : 'none';
+            document.getElementById('myntFoxCrestGroup').style.display = s.mynt ? 'inline' : 'none';
+
+            if (s.fox) {
+                document.getElementById('foxEarOuterL').setAttribute('fill', s.earOuter);
+                document.getElementById('foxEarOuterR').setAttribute('fill', s.earOuter);
+                document.getElementById('foxEarInnerL').setAttribute('fill', s.earInner);
+                document.getElementById('foxEarInnerR').setAttribute('fill', s.earInner);
+                document.getElementById('foxTailBase').setAttribute('fill', s.tail);
+            }
+
+            if (!silent) {
+                playSfx('kirby_poyo');
+                emitStardust(kirbyPos.x + 55, kirbyPos.y + 55, 8, [s.stops[0], s.stops[1], '#ffffff']);
+                sayQuote(s.quote);
+                if (window.AndroidBridge && window.AndroidBridge.setSkin) {
+                    window.AndroidBridge.setSkin(activeSkinId);
+                }
+            }
+        }
+
+        function cycleKirbySkin() {
+            const next = SKIN_ORDER[(SKIN_ORDER.indexOf(activeSkinId) + 1) % SKIN_ORDER.length];
+            setKirbySkin(next);
+        }
+
+        setKirbySkin(activeSkinId, true);
         setInterval(pollNodeATelemetry, 15000);
     </script>
 </body>

@@ -90,6 +90,8 @@ HUD_HTML = """<!DOCTYPE html>
   </div>
   <div class="controls">
     <button onclick="switchActor('kirby')" id="btn-kirby">Kirby</button>
+    <button onclick="switchActor('car_fox')" id="btn-car_fox">🦊 CarFox</button>
+    <button onclick="switchActor('mynt_fox')" id="btn-mynt_fox">🌿 Mynt Fox</button>
     <button onclick="switchActor('bugdroid_core')" id="btn-bugdroid_core">Bugdroid</button>
     <button onclick="switchActor('bugdroid_worker_swarm')" id="btn-bugdroid_worker_swarm">Swarm</button>
     <button onclick="toggleScan()" id="btn-scan">Scan Reticle</button>
@@ -139,14 +141,15 @@ async function refreshState() {
   document.getElementById('sse-badge').textContent =
     latestState.telemetry.sse_connected ? 'SSE :8765 LIVE' : 'SSE :8765 [generated]';
 
-  ['kirby', 'bugdroid_core', 'bugdroid_worker_swarm'].forEach(id => {
+  ['kirby', 'car_fox', 'mynt_fox', 'bugdroid_core', 'bugdroid_worker_swarm'].forEach(id => {
     const el = document.getElementById('btn-' + id);
     if (el) el.classList.toggle('active', latestState.actor.active_actor === id);
   });
 
   const k = latestState.telemetry.kirby;
+  const activeName = (latestState.actor && latestState.actor.manifest && latestState.actor.manifest.display_name) || 'Kirby';
   document.getElementById('kirby-card').textContent =
-    `Kirby [${k.state}] (${k.source}) — ${k.vitals.node || 'Node-B'}`;
+    `${activeName} [${k.state}] (${k.source}) — ${k.vitals.node || 'Node-B'}`;
 
   const b = latestState.telemetry.bugdroid;
   document.getElementById('bugdroid-card').textContent =

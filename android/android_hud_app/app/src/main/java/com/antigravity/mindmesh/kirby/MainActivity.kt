@@ -98,11 +98,23 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun setSkin(skinId: String) {
+            runOnUiThread {
+                haptics.affirmClick()
+                com.antigravity.mindmesh.kirby.v2.HudActorRegistryV2.switchActor(skinId)
+                sendOverlayAction(KirbyNativeOverlayService.ACTION_SET_SKIN) {
+                    putExtra(KirbyNativeOverlayService.EXTRA_SKIN_ID, skinId)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun getDeviceVitals(): String {
             return JSONObject().apply {
                 put("device", "Pixel 9 Pro XL")
                 put("runtime", "Android 16 / AVF Linux")
                 put("overlayActive", isOverlayRunning)
+                put("activeSkin", KirbyNativeOverlayService.currentSkinId)
                 put("timestamp", System.currentTimeMillis())
             }.toString()
         }
@@ -161,16 +173,16 @@ class MainActivity : Activity() {
             }
         }
 
-        // 1b. DEDICATED SKINNED VERSIONS BUTTON (Android Bot / Kirby Companion Tac)
+        // 1b. DEDICATED SKINNED VERSIONS BUTTON (CarFox / Mynt Fox / Android Bot / Tac)
         val btnSkinnedVersions = Button(this).apply {
-            text = "🤖 Skinned: Bot / Tac"
-            setTextColor(0xFF3DDC84.toInt()) // Bugdroid Green
+            text = "🦊 Skins: Fox / Bot / Tac"
+            setTextColor(0xFF50C896.toInt()) // Mynt Fox Mint Green
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             val bg = GradientDrawable().apply {
                 setColor(0xFF0F241D.toInt())
                 cornerRadius = 28f
-                setStroke(2, 0xFF3DDC84.toInt())
+                setStroke(2, 0xFF50C896.toInt())
             }
             background = bg
             setPadding(30, 16, 30, 16)
@@ -601,6 +613,8 @@ class MainActivity : Activity() {
 
     private fun showSkinnedVersionsDialog() {
         val skins = arrayOf(
+            "🦊📋 CarFox (VIN & Telemetry Inspector)" to "car_fox",
+            "🦊🌿 Mynt Fox (5G Signal & Savings Scout)" to "mynt_fox",
             "🤖 Android Bot (Bugdroid)" to "bugdroid_core",
             "🐱 Kirby Companion: Tac" to "tac_companion",
             "🌸 Classic Kirby" to "kirby"

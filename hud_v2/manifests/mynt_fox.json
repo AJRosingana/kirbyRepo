@@ -1,0 +1,20 @@
+{
+  "id": "mynt_fox",
+  "version": "2.0.0",
+  "display_name": "Mynt Fox (Node-A 5G Signal & Savings Scout)",
+  "role": "signal_scout",
+  "node_binding": "Node-A",
+  "palette": {
+    "primary": "#50c896",
+    "secondary": "#064e3b",
+    "accent": "#a7f3d0",
+    "surface": "rgba(10, 22, 18, 0.74)"
+  },
+  "states": ["IDLE", "MINT_SIGNAL_PING", "THRIFT_DASH", "CHILL_ROAM", "SLEEP"],
+  "telemetry_bindings": [
+    "avf_debian_vm_status",
+    "tailscale_mesh_latency",
+    "battery_thermal_c",
+    "tpu_litert_load_pct"
+  ]
+}
