@@ -49,4 +49,8 @@ See [`win11/README.md`](./win11/README.md) for 1-click safe-mode launchers.
 - [ ] **Android OS Bubble (`BubbleMetadata`):** Native Android bubble integration for expanding the MindMesh portal/chat sheet.
 - [ ] **Windows 11 Polish:** Further testing & polish for `win11/` and `kirby_magician_tac` modules.
 
-> **Terms of Service:** By using, cloning, or referencing this repository, you agree to [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md).
+---
+
+## License & Terms
+
+This repository is licensed under [LICENSE](./LICENSE). By using, cloning, or referencing this repository, you also agree to [TERMS_OF_SERVICE.md](./TERMS_OF_SERVICE.md). [LICENSE](./LICENSE) is the binding legal license and governs all rights.
