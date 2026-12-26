@@ -39,6 +39,8 @@ class TestHudV2(unittest.TestCase):
     def test_manifests_loaded_and_generated_tags_present(self) -> None:
         actors = self.registry.list_actors()
         self.assertIn("kirby", actors)
+        self.assertIn("car_fox", actors)
+        self.assertIn("mynt_fox", actors)
         self.assertIn("bugdroid_core", actors)
         self.assertIn("bugdroid_worker_swarm", actors)
 
@@ -60,9 +62,10 @@ class TestHudV2(unittest.TestCase):
         self.assertEqual(snap["bugdroid"]["vitals"]["tpu_litert_load_pct"], 42)
 
     def test_post_hud_actor_and_mask_endpoints(self) -> None:
-        code, raw = self._req("/hud/actor", method="POST", body={"actor": "bugdroid_core"})
-        self.assertEqual(code, 200)
-        self.assertEqual(json.loads(raw)["active_actor"], "bugdroid_core")
+        for actor_id in ("car_fox", "mynt_fox", "bugdroid_core"):
+            code, raw = self._req("/hud/actor", method="POST", body={"actor": actor_id})
+            self.assertEqual(code, 200)
+            self.assertEqual(json.loads(raw)["active_actor"], actor_id)
 
         code, raw = self._req(
             "/hud/mask",
